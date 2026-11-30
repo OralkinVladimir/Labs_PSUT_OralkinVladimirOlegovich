@@ -1,131 +1,150 @@
 #include <iostream>
 #include <cstdio>
 #include <cstring>
+#include <string>
 #include <clocale>
+
 using namespace std;
 
-struct Film
-{
-    char title[60], director[60], country[60];
+// Структура с массивами char (для бинарного файла)
+struct Film {
+    char title[60];
+    char director[60];
+    char country[60];
     float profit;
 };
 
-void inputFilm(Film &f)
-{
-    cin.getline(f.title, 60);
-    cin.getline(f.director, 60);
-    cin.getline(f.country, 60);
+// Ввод с надежной конвертацией из string в char[]
+void input(Film &f) {
+    string s;
+    
+    cout << "  Название: ";
+    cin >> s;
+    strncpy(f.title, s.c_str(), 59);
+    f.title[59] = '\0';
+
+    cout << "  Режиссер: ";
+    cin >> s;
+    strncpy(f.director, s.c_str(), 59);
+    f.director[59] = '\0';
+
+    cout << "  Страна: ";
+    cin >> s;
+    strncpy(f.country, s.c_str(), 59);
+    f.country[59] = '\0';
+
+    cout << "  Прибыль: ";
     cin >> f.profit;
-    cin.ignore();
 }
 
-void createFile(const char *name)
-{
+// Создание файла
+void create(const char *name) {
     FILE *f = fopen(name, "wb");
     if (!f) { perror(name); return; }
-
+    
     int n;
-    cout << "N (>=5): ";
+    cout << "Сколько фильмов ввести (не менее 5): ";
     cin >> n;
-    cin.ignore();
-    if (n < 5) { cout << "Need >=5" << endl; fclose(f); return; }
-
-    for (int i = 0; i < n; i++)
-    {
+    
+    for (int i = 0; i < n; i++) {
+        cout << "\nФильм #" << i + 1 << ":" << endl;
         Film x;
-        inputFilm(x);
-        if (fwrite(&x, sizeof(Film), 1, f) != 1) perror("write");
+        input(x);
+        fwrite(&x, sizeof(Film), 1, f);
     }
     fclose(f);
 }
 
-void printFile(const char *name)
-{
+// Печать файла
+void print(const char *name) {
     FILE *f = fopen(name, "rb");
     if (!f) { perror(name); return; }
-
+    
     Film x;
     int i = 1;
-    while (fread(&x, sizeof(Film), 1, f) == 1)
-        cout << i++ << ": " << x.title << " | " << x.director
+    while (fread(&x, sizeof(Film), 1, f) == 1) {
+        cout << i++ << ". " << x.title << " | " << x.director 
              << " | " << x.country << " | " << x.profit << endl;
-    if (ferror(f)) perror("read");
+    }
     fclose(f);
 }
 
-void deleteLast(const char *name, int k)
-{
+// Удаление 2 последних записей
+void del(const char *name) {
     FILE *f = fopen(name, "rb");
-    if (!f) { perror(name); return; }
+    FILE *t = fopen("tmp", "wb");
+    if (!f || !t) { perror("error"); return; }
+
     fseek(f, 0, SEEK_END);
     int total = ftell(f) / sizeof(Film);
     fseek(f, 0, SEEK_SET);
 
-    FILE *t = fopen("tmp.dat", "wb");
-    if (!t) { perror("tmp.dat"); fclose(f); return; }
-
     Film x;
-    for (int i = 0; i < total - k; i++)
-    {
-        if (fread(&x, sizeof(Film), 1, f) != 1) { perror("read"); break; }
-        if (fwrite(&x, sizeof(Film), 1, t) != 1) { perror("write"); break; }
+    for (int i = 0; i < total - 2; i++) {
+        fread(&x, sizeof(Film), 1, f);
+        fwrite(&x, sizeof(Film), 1, t);
     }
-    fclose(f);
-    fclose(t);
-    remove(name);
-    rename("tmp.dat", name);
+    fclose(f); fclose(t);
+    remove(name); 
+    rename("tmp", name);
 }
 
-void addAfter(const char *name, const char *title)
-{
+// Добавление после указанного названия
+void add(const char *name) {
     FILE *f = fopen(name, "rb");
-    if (!f) { perror(name); return; }
-    FILE *t = fopen("tmp.dat", "wb");
-    if (!t) { perror("tmp.dat"); fclose(f); return; }
+    FILE *t = fopen("tmp", "wb");
+    if (!f || !t) { perror("error"); return; }
+
+    string target;
+    cout << "После какого фильма добавить: ";
+    cin >> target;
 
     Film x;
-    int found = 0;
-    while (fread(&x, sizeof(Film), 1, f) == 1)
-    {
-        if (fwrite(&x, sizeof(Film), 1, t) != 1) { perror("write"); break; }
-        if (!found && strcmp(x.title, title) == 0)
-        {
-            found = 1;
+    bool found = false;
+    
+    while (fread(&x, sizeof(Film), 1, f) == 1) {
+        fwrite(&x, sizeof(Film), 1, t);
+        
+        if (!found && target == x.title) {
+            found = true;
+            cout << "\n--- Введите данные нового фильма ---" << endl;
             Film y;
-            inputFilm(y);
-            if (fwrite(&y, sizeof(Film), 1, t) != 1) perror("write");
+            input(y);
+            fwrite(&y, sizeof(Film), 1, t);
         }
     }
-    fclose(f);
-    fclose(t);
-
-    if (!found)
-        cout << "Not found" << endl;
-    else
-    {
-        remove(name);
-        rename("tmp.dat", name);
-        cout << "Added after " << title << endl;
+    fclose(f); fclose(t);
+    
+    if (found) {
+        remove(name); 
+        rename("tmp", name);
+        cout << "Добавлено успешно!" << endl;
+    } else {
+        remove("tmp"); 
+        cout << "Фильм с таким названием не найден!" << endl;
     }
 }
 
-int main()
-{
-    setlocale(LC_ALL, "Russian");
-    char s[60];
+int main() {
+    setlocale(LC_ALL, ".UTF8"); 
 
-    createFile("f.dat");
-    printFile("f.dat");
+    // 1. Создание
+    create("f.dat");
+    
+    cout << "\n=== Исходный файл ===" << endl;
+    print("f.dat");
 
-    deleteLast("f.dat", 2);
-    cout << "\nAfter delete:" << endl;
-    printFile("f.dat");
+    // 2. Удаление
+    del("f.dat");
+    cout << "\n=== После удаления ===" << endl;
+    print("f.dat");
 
-    cout << "\nAfter which title: ";
-    cin.getline(s, 60);
-    addAfter("f.dat", s);
-    cout << "\nAfter add:" << endl;
-    printFile("f.dat");
+    // 3. Добавление
+    cout << endl;
+    add("f.dat");
+    
+    cout << "\n=== Итоговый файл ===" << endl;
+    print("f.dat");
 
     return 0;
 }
