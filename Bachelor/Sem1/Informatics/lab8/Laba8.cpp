@@ -1,150 +1,158 @@
 #include <iostream>
-#include <cstdio>
-#include <cstring>
+#include <fstream>
 #include <string>
-#include <clocale>
+#include <windows.h> // Для правильной кодировки Windows
+#include <cstdio>    // Для remove и rename
 
 using namespace std;
 
-// Структура с массивами char (для бинарного файла)
 struct Film {
-    char title[60];
-    char director[60];
-    char country[60];
+    string title;
+    string director;
+    string country;
     float profit;
 };
 
-// Ввод с надежной конвертацией из string в char[]
-void input(Film &f) {
-    string s;
-    
+// Ввод одной структуры
+void inputFilm(Film &f) {
     cout << "  Название: ";
-    cin >> s;
-    strncpy(f.title, s.c_str(), 59);
-    f.title[59] = '\0';
-
+    cin >> f.title;    // Вводите без пробелов
     cout << "  Режиссер: ";
-    cin >> s;
-    strncpy(f.director, s.c_str(), 59);
-    f.director[59] = '\0';
-
+    cin >> f.director;
     cout << "  Страна: ";
-    cin >> s;
-    strncpy(f.country, s.c_str(), 59);
-    f.country[59] = '\0';
-
+    cin >> f.country;
     cout << "  Прибыль: ";
     cin >> f.profit;
 }
 
-// Создание файла
-void create(const char *name) {
-    FILE *f = fopen(name, "wb");
-    if (!f) { perror(name); return; }
-    
+// 1. Формирование файла (сохраняем как текст)
+void createFile(const char *filename) {
+    ofstream f(filename);
+    if (!f) { cout << "Ошибка файла!" << endl; return; }
+
     int n;
     cout << "Сколько фильмов ввести (не менее 5): ";
     cin >> n;
-    
+
     for (int i = 0; i < n; i++) {
         cout << "\nФильм #" << i + 1 << ":" << endl;
-        Film x;
-        input(x);
-        fwrite(&x, sizeof(Film), 1, f);
+        Film temp;
+        inputFilm(temp);
+        // Записываем через пробел, в конце строки Enter
+        f << temp.title << " " << temp.director << " " 
+          << temp.country << " " << temp.profit << "\n"; 
     }
-    fclose(f);
+    f.close();
 }
 
-// Печать файла
-void print(const char *name) {
-    FILE *f = fopen(name, "rb");
-    if (!f) { perror(name); return; }
-    
-    Film x;
+// 2. Печать файла
+void printFile(const char *filename) {
+    ifstream f(filename);
+    if (!f) { cout << "Ошибка файла!" << endl; return; }
+
+    Film temp;
     int i = 1;
-    while (fread(&x, sizeof(Film), 1, f) == 1) {
-        cout << i++ << ". " << x.title << " | " << x.director 
-             << " | " << x.country << " | " << x.profit << endl;
+    // Читаем пока удается
+    while (f >> temp.title >> temp.director >> temp.country >> temp.profit) {
+        cout << i++ << ". " << temp.title << " | " << temp.director 
+             << " | " << temp.country << " | " << temp.profit << endl;
     }
-    fclose(f);
+    f.close();
 }
 
-// Удаление 2 последних записей
-void del(const char *name) {
-    FILE *f = fopen(name, "rb");
-    FILE *t = fopen("tmp", "wb");
-    if (!f || !t) { perror("error"); return; }
+// 3. Удаление 2 последних элементов
+void deleteLast(const char *filename) {
+    ifstream f(filename);
+    ofstream tmp("temp.txt");
+    if (!f || !tmp) { cout << "Ошибка файла!" << endl; return; }
 
-    fseek(f, 0, SEEK_END);
-    int total = ftell(f) / sizeof(Film);
-    fseek(f, 0, SEEK_SET);
+    Film temp;
+    Film arr[100]; // Временный массив для хранения
+    int count = 0;
 
-    Film x;
-    for (int i = 0; i < total - 2; i++) {
-        fread(&x, sizeof(Film), 1, f);
-        fwrite(&x, sizeof(Film), 1, t);
+    // Считываем весь файл в массив
+    while (f >> temp.title >> temp.director >> temp.country >> temp.profit) {
+        arr[count++] = temp;
     }
-    fclose(f); fclose(t);
-    remove(name); 
-    rename("tmp", name);
+
+    if (count < 2) {
+        cout << "В файле слишком мало записей для удаления." << endl;
+    } else {
+        // Записываем обратно все, кроме 2 последних
+        for (int i = 0; i < count - 2; i++) {
+            tmp << arr[i].title << " " << arr[i].director << " " 
+                << arr[i].country << " " << arr[i].profit << "\n";
+        }
+    }
+    f.close();
+    tmp.close();
+    
+    remove(filename);
+    rename("temp.txt", filename);
 }
 
-// Добавление после указанного названия
-void add(const char *name) {
-    FILE *f = fopen(name, "rb");
-    FILE *t = fopen("tmp", "wb");
-    if (!f || !t) { perror("error"); return; }
-
+// 4. Добавление элемента после заданного
+void addAfter(const char *filename) {
     string target;
     cout << "После какого фильма добавить: ";
     cin >> target;
 
-    Film x;
+    ifstream f(filename);
+    ofstream tmp("temp.txt");
+    if (!f || !tmp) { cout << "Ошибка файла!" << endl; return; }
+
+    Film temp;
     bool found = false;
-    
-    while (fread(&x, sizeof(Film), 1, f) == 1) {
-        fwrite(&x, sizeof(Film), 1, t);
+
+    while (f >> temp.title >> temp.director >> temp.country >> temp.profit) {
+        tmp << temp.title << " " << temp.director << " " 
+            << temp.country << " " << temp.profit << "\n";
         
-        if (!found && target == x.title) {
+        if (!found && temp.title == target) {
             found = true;
             cout << "\n--- Введите данные нового фильма ---" << endl;
-            Film y;
-            input(y);
-            fwrite(&y, sizeof(Film), 1, t);
+            Film newFilm;
+            inputFilm(newFilm);
+            tmp << newFilm.title << " " << newFilm.director << " " 
+                << newFilm.country << " " << newFilm.profit << "\n";
         }
     }
-    fclose(f); fclose(t);
-    
+    f.close();
+    tmp.close();
+
     if (found) {
-        remove(name); 
-        rename("tmp", name);
+        remove(filename);
+        rename("temp.txt", filename);
         cout << "Добавлено успешно!" << endl;
     } else {
-        remove("tmp"); 
-        cout << "Фильм с таким названием не найден!" << endl;
+        remove("temp.txt");
+        cout << "Фильм с названием '" << target << "' не найден!" << endl;
     }
 }
 
 int main() {
-    setlocale(LC_ALL, ".UTF8"); 
-
-    // 1. Создание
-    create("f.dat");
+    // Принудительно включаем русский язык в консоли Windows
+    SetConsoleCP(1251);
+    SetConsoleOutputCP(1251);
+    setlocale(LC_ALL, ".UTF8");
     
-    cout << "\n=== Исходный файл ===" << endl;
-    print("f.dat");
+    const char *file = "films.txt"; // Используем txt для текстового режима
 
-    // 2. Удаление
-    del("f.dat");
-    cout << "\n=== После удаления ===" << endl;
-    print("f.dat");
+    cout << "=== 1. СОЗДАНИЕ ФАЙЛА ===" << endl;
+    createFile(file);
 
-    // 3. Добавление
-    cout << endl;
-    add("f.dat");
-    
-    cout << "\n=== Итоговый файл ===" << endl;
-    print("f.dat");
+    cout << "\n=== 2. ИСХОДНЫЙ ФАЙЛ ===" << endl;
+    printFile(file);
+
+    cout << "\n=== 3. УДАЛЕНИЕ 2 ПОСЛЕДНИХ ===" << endl;
+    deleteLast(file);
+    printFile(file);
+
+    cout << "\n=== 4. ДОБАВЛЕНИЕ ЭЛЕМЕНТА ===" << endl;
+    addAfter(file);
+
+    cout << "\n=== 5. ИТОГОВЫЙ ФАЙЛ ===" << endl;
+    printFile(file);
 
     return 0;
 }
