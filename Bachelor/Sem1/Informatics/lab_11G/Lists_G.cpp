@@ -118,28 +118,94 @@ Node1* removeKFromIndex1(Node1* head, int index, int k) {
     return head;
 }
 
+// ============================================================
+// СОРТИРОВКА ВСТАВКАМИ (однонаправленный) — с трассировкой
+// ============================================================
 Node1* sortList1(Node1* head, bool ascending = true) {
-    if (!head || !head->next) return head;
+    cout << "\n=== СОРТИРОВКА ВСТАВКАМИ (однонаправленный список) ===" << endl;
+    cout << "Порядок: " << (ascending ? "по возрастанию" : "по убыванию") << endl;
+    cout << "Исходный список: ";
+    printList1(head);
+
+    if (!head || !head->next) {
+        cout << "Список слишком короткий — сортировка не требуется." << endl;
+        cout << "Всего итераций: 0" << endl;
+        return head;
+    }
+
     Node1* sorted = nullptr;
     Node1* curr = head;
+
+    int outerIter = 0;   // количество внешних итераций (взятие узла)
+    int innerIter = 0;   // количество внутренних итераций (проход по отсортированной части)
+    int compareCount = 0; // количество сравнений
+
     while (curr) {
+        outerIter++;
         Node1* next = curr->next;
-        bool placeBefore = (!sorted) || (ascending ? (sorted->data >= curr->data)
-                                                    : (sorted->data <= curr->data));
+
+        cout << "\n--- Внешняя итерация #" << outerIter << " ---" << endl;
+        cout << "  Берём узел со значением: " << curr->data << endl;
+        cout << "  Отсортированная часть до вставки: ";
+        printList1(sorted);
+
+        bool placeBefore = (!sorted) ||
+            (ascending ? (sorted->data >= curr->data)
+                       : (sorted->data <= curr->data));
+
         if (placeBefore) {
+            compareCount++;
+            cout << "  Сравнение: " << curr->data << " " 
+                 << (ascending ? ">=" : "<=") << " " 
+                 << (sorted ? to_string(sorted->data) : "пусто")
+                 << " -> вставляем в НАЧАЛО" << endl;
             curr->next = sorted;
             sorted = curr;
         } else {
             Node1* temp = sorted;
-            while (temp->next && (ascending ? (temp->next->data < curr->data)
-                                            : (temp->next->data > curr->data))) {
+            int localInner = 0;
+
+            cout << "  Ищем место для вставки " << curr->data << ":" << endl;
+            while (temp->next &&
+                   (ascending ? (temp->next->data < curr->data)
+                              : (temp->next->data > curr->data))) {
+                innerIter++;
+                localInner++;
+                compareCount++;
+                cout << "    Внутренняя итерация #" << innerIter
+                     << ": сравниваем " << temp->next->data
+                     << " " << (ascending ? "<" : ">") << " " << curr->data
+                     << " -> продолжаем движение" << endl;
                 temp = temp->next;
             }
+            // последнее сравнение (если есть с чем сравнивать)
+            if (temp->next) {
+                compareCount++;
+                cout << "    Сравнение: " << temp->next->data
+                     << " " << (ascending ? ">=" : "<=") << " " << curr->data
+                     << " -> место найдено после " << temp->data << endl;
+            } else {
+                cout << "    Достигнут конец отсортированной части -> вставляем после "
+                     << temp->data << endl;
+            }
+
             curr->next = temp->next;
             temp->next = curr;
         }
+
+        cout << "  Отсортированная часть после вставки: ";
+        printList1(sorted);
+
         curr = next;
     }
+
+    cout << "\n=== ИТОГИ СОРТИРОВКИ (однонаправленный) ===" << endl;
+    cout << "Внешних итераций (взятие узлов): " << outerIter << endl;
+    cout << "Внутренних итераций (проходов по отсортированной части): " << innerIter << endl;
+    cout << "Всего сравнений: " << compareCount << endl;
+    cout << "Отсортированный список: ";
+    printList1(sorted);
+
     return sorted;
 }
 
@@ -221,32 +287,95 @@ Node2* removeKFromIndex2(Node2* head, int index, int k) {
     return head;
 }
 
+// ============================================================
+// СОРТИРОВКА ВСТАВКАМИ (двунаправленный) — с трассировкой
+// ============================================================
 Node2* sortList2(Node2* head, bool ascending = true) {
-    if (!head || !head->next) return head;
+    cout << "\n=== СОРТИРОВКА ВСТАВКАМИ (двунаправленный список) ===" << endl;
+    cout << "Порядок: " << (ascending ? "по возрастанию" : "по убыванию") << endl;
+    cout << "Исходный список: ";
+    printList2(head);
+
+    if (!head || !head->next) {
+        cout << "Список слишком короткий — сортировка не требуется." << endl;
+        cout << "Всего итераций: 0" << endl;
+        return head;
+    }
+
     Node2* sorted = nullptr;
     Node2* curr = head;
+
+    int outerIter = 0;
+    int innerIter = 0;
+    int compareCount = 0;
+
     while (curr) {
+        outerIter++;
         Node2* next = curr->next;
-        bool placeBefore = (!sorted) || (ascending ? (sorted->data >= curr->data)
-                                                    : (sorted->data <= curr->data));
+
+        cout << "\n--- Внешняя итерация #" << outerIter << " ---" << endl;
+        cout << "  Берём узел со значением: " << curr->data << endl;
+        cout << "  Отсортированная часть до вставки: ";
+        printList2(sorted);
+
+        bool placeBefore = (!sorted) ||
+            (ascending ? (sorted->data >= curr->data)
+                       : (sorted->data <= curr->data));
+
         if (placeBefore) {
+            compareCount++;
+            cout << "  Сравнение: " << curr->data << " "
+                 << (ascending ? ">=" : "<=") << " "
+                 << (sorted ? to_string(sorted->data) : "пусто")
+                 << " -> вставляем в НАЧАЛО" << endl;
             curr->prev = nullptr;
             curr->next = sorted;
             if (sorted) sorted->prev = curr;
             sorted = curr;
         } else {
             Node2* temp = sorted;
-            while (temp->next && (ascending ? (temp->next->data < curr->data)
-                                            : (temp->next->data > curr->data))) {
+
+            cout << "  Ищем место для вставки " << curr->data << ":" << endl;
+            while (temp->next &&
+                   (ascending ? (temp->next->data < curr->data)
+                              : (temp->next->data > curr->data))) {
+                innerIter++;
+                compareCount++;
+                cout << "    Внутренняя итерация #" << innerIter
+                     << ": сравниваем " << temp->next->data
+                     << " " << (ascending ? "<" : ">") << " " << curr->data
+                     << " -> продолжаем движение" << endl;
                 temp = temp->next;
             }
+            if (temp->next) {
+                compareCount++;
+                cout << "    Сравнение: " << temp->next->data
+                     << " " << (ascending ? ">=" : "<=") << " " << curr->data
+                     << " -> место найдено после " << temp->data << endl;
+            } else {
+                cout << "    Достигнут конец отсортированной части -> вставляем после "
+                     << temp->data << endl;
+            }
+
             curr->prev = temp;
             curr->next = temp->next;
             if (temp->next) temp->next->prev = curr;
             temp->next = curr;
         }
+
+        cout << "  Отсортированная часть после вставки: ";
+        printList2(sorted);
+
         curr = next;
     }
+
+    cout << "\n=== ИТОГИ СОРТИРОВКИ (двунаправленный) ===" << endl;
+    cout << "Внешних итераций (взятие узлов): " << outerIter << endl;
+    cout << "Внутренних итераций (проходов по отсортированной части): " << innerIter << endl;
+    cout << "Всего сравнений: " << compareCount << endl;
+    cout << "Отсортированный список: ";
+    printList2(sorted);
+
     return sorted;
 }
 
