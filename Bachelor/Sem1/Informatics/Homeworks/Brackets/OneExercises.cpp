@@ -34,7 +34,7 @@ void ClearStack(Node* MyNode) {
 }
 
 int main() {
-    setlocale(LC_ALL, "RUS");
+    setlocale(LC_ALL, ".UTF8");
 
     // Создаётся объект стека
     Node* MyNode = new Node;
