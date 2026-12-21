@@ -96,4 +96,4 @@ int main() {
     delete MyNode;
 
     return 0;
-}
+} // ( { [ ] ) } ) или ((слон){сбежал})
